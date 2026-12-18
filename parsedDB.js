@@ -21,7 +21,7 @@ async function writeJSONtoDB(connection, curr_agency) {
 
     const [result] = await connection.execute(
         // TODO: medhashree.parsed_gtfs_data to ensure correct table!!
-        `INSERT INTO parsed_gtfs_data
+        `INSERT INTO medhashree.parsed_gtfs_data
         (agency_id, agency, routes, routesWithShapeIds, routesWithStops, shapes)
         VALUES (?, ?, ?, ?, ?, ?)`,
         [
@@ -45,30 +45,23 @@ async function writeToDB(curr_agency) {
         port: 3308,
         user: "root",
         password: "tencosql",
-        database: CURR_DB,
+        database: "medhashree",
         jsonStrings: false
     }); // connect to mysql cityscale database
-
-    // NOTE: console.log, can delete or comment
-    if(!connection){
-        console.log(`NOT connected to tenco's ${CURR_DB}`);
-        return;
-    }
-    console.log(`connected to tenco's ${CURR_DB}`); // confirm connection to database
 
     // gets the names of agencies (folder names within dist)
     const dist_agencies = fs.readdirSync(pathToDist,{withFileTypes: true})
         .filter(entry => entry.isDirectory())
         .map(entry => entry.name);
 
-    // NOTE: console.log, can delete or comment out
-    console.log(`AGENCIES ${dist_agencies}`); // confirm what .filter and .map return --> "sacrt,septa"
+    // // NOTE: console.log, can delete or comment out
+    // console.log(`AGENCIES ${dist_agencies}`); // confirm what .filter and .map return --> "sacrt,septa"
      
     if(dist_agencies.includes(curr_agency)) {
         // console.log(`parsed_agency '${parsed_agency}' in agencies '${agencies}'`);
         // go into the agency folder path (pathToDist/${parsed_agency})
         const [rows] = await connection.execute(
-            "SELECT agency_id from parsed_gtfs_data"
+            "SELECT agency_id from medhashree.parsed_gtfs_data"
         );
 
         const db_agency_ids = rows.map(row => row.agency_id); // get all agencies in db
@@ -81,7 +74,7 @@ async function writeToDB(curr_agency) {
         if(db_agency_ids.includes(curr_agency)) {
             console.log(`parsed_agency '${curr_agency}' in database '${CURR_DB}'`);
             const [rows] = await connection.execute(
-                `SELECT * FROM parsed_gtfs_data WHERE agency_id = ?`,
+                `SELECT * FROM medhashree.parsed_gtfs_data WHERE agency_id = ?`,
                 [curr_agency]
             );
 
@@ -91,12 +84,18 @@ async function writeToDB(curr_agency) {
             // TODO implement:
             // ask user "this agency exists in the database already. 
             // do you want to overwrite the data? y or n"
-            // if y: overwrite (delete then call writeJSONtoDB?)
+            // if y: overwrite (delete then call writeJSONtoDB?) 
+            // await connection.execute(
+            //     `DELETE FROM medhashree.parsed_gtfs_data WHERE agency_id = ?`,
+            //     [curr_agency]
+            // ); // delete
+            // await writeJSONtoDB(connection, curr_agency); // write new data
             // if n: "user cancelled the program" and return
-
+            
         } else {
-            console.log(`parsed_agency '${curr_agency}' not in database '${CURR_DB}/parsed_gtfs_data'`);
+            console.log(`parsed_agency '${curr_agency}' not in database 'medhashree.parsed_gtfs_data'`);
             await writeJSONtoDB(connection, curr_agency);
+            console.log(`parsed_agency '${curr_agency}' data written to database 'medhashree.parsed_gtfs_data'`);
         } // transit doesn't doesn't exist in db
 
     } else {
